@@ -1,0 +1,5 @@
+/* Quarto sets an inline fixed height and object-fit: cover; !important is needed to override it */
+.quarto-grid-item .thumbnail-image {
+  height: auto !important;
+  object-fit: contain;
+}

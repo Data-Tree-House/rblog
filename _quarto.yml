@@ -8,7 +8,7 @@ website:
   description: "R blogs for datatreehouse"
   site-url: https://rblog.datatreehouse.org # you must change this appropriately for RSS feeds to work properly
   title: "rblog.datatreehouse.org"
-  back-to-top-navigation: true
+  back-to-top-navigation: false
   bread-crumbs: true
   repo-url: https://github.com/data-tree-house/rblog
   repo-actions: [source]
@@ -21,6 +21,8 @@ website:
   navbar:
     search: true
     left:
+      - text: "Gallery"
+        href: gallery.qmd
       - text: "About"
         href: about.qmd
     right:

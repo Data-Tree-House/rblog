@@ -1,0 +1,23 @@
+---
+title: "Gallery"
+page-layout: full
+lightbox: true
+---
+
+All the plots from the blog posts. Click an image to enlarge it.
+
+```{r}
+#| echo: false
+#| output: asis
+
+files <- list.files("plots", pattern = "\\.(png|jpe?g|svg|webp)$", full.names = TRUE, ignore.case = TRUE)
+alt <- gsub("_", " ", tools::file_path_sans_ext(basename(files)))
+
+cat(":::: {.grid}\n\n")
+for (i in seq_along(files)) {
+  cat("::: {.g-col-12 .g-col-md-6 .g-col-lg-4}\n")
+  cat(sprintf("![](%s){fig-alt=\"%s\"}\n", files[i], alt[i]))
+  cat(":::\n\n")
+}
+cat("::::\n")
+```

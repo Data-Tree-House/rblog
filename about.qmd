@@ -1,6 +1,6 @@
 ---
 title: "About"
-image: brand/datatreehouse.png
+image: brands/datatreehouse.png
 about:
   template: jolla
   links:
