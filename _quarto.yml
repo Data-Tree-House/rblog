@@ -28,7 +28,6 @@ website:
         href: https://github.com/data-tree-house
 format:
   html:
-    embed-resources: true
     link-external-icon: true
     link-external-newwindow: true
     citations-hover: true

@@ -10,7 +10,7 @@ listing:
   grid-columns: 3
   sort-ui: [title, date]
   filter-ui: [title, date]
-  image-placeholder: brand/datatreehouse.png
+  image-placeholder: brands/datatreehouse.png
   date-format: iso
   fields: [image, date, title, description, reading-time]
 page-layout: full
