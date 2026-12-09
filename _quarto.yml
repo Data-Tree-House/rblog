@@ -21,6 +21,8 @@ website:
   navbar:
     search: true
     left:
+      - text: "Posts"
+        href: index.qmd
       - text: "Gallery"
         href: gallery.qmd
       - text: "About"
