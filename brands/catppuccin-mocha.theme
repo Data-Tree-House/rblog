@@ -1,0 +1,236 @@
+{
+  "metadata": {
+    "name": "Catppuccin Mocha",
+    "revision": 1,
+    "author": "Datatreehouse",
+    "license": "MIT",
+    "readme": "Catppuccin Mocha syntax theme for Pandoc/Quarto"
+  },
+  "colors": {
+    "ActiveColor": "#fab387",
+    "BracketMismatch": "#f38ba8",
+    "CodeFolding": "#6c7086",
+    "CurrentLine": "#313244",
+    "CurrentLineNumber": "#fab387",
+    "IconBorder": "#313244",
+    "IndentationLine": "#45475a",
+    "LineNumbers": "#6c7086",
+    "MarkBookmark": "#89b4fa",
+    "MarkBreakpointActive": "#f38ba8",
+    "MarkBreakpointReached": "#f9e2af",
+    "MarkError": "#f38ba8",
+    "MarkExecution": "#cba6f7",
+    "MarkWarning": "#f9e2af",
+    "ModifiedLines": "#f9e2af",
+    "ReplaceHighlight": "#a6e3a1",
+    "SavedLines": "#a6e3a1",
+    "SearchHighlight": "#fab387",
+    "Separator": "#45475a",
+    "SpellChecking": "#f38ba8",
+    "TabMarker": "#6c7086",
+    "TemplateBackground": "#181825",
+    "TemplateFocusedEditablePlaceholder": "#313244",
+    "TemplateEditablePlaceholder": "#1e1e2e",
+    "TemplateNotEditablePlaceholder": "#11111b",
+    "TextSelection": "#45475a",
+    "ToggleFoldedColor": "#45475a",
+    "WordWrapMarker": "#585b70"
+  },
+  "text-styles": {
+    "Normal": {
+      "text-color": "#cdd6f4",
+      "bold": false,
+      "italic": false,
+      "underline": false,
+      "strike-through": false
+    },
+    "Keyword": {
+      "text-color": "#cba6f7",
+      "selected-text-color": "#cba6f7",
+      "bold": true,
+      "italic": false
+    },
+    "Function": {
+      "text-color": "#89b4fa",
+      "selected-text-color": "#89b4fa",
+      "bold": false,
+      "italic": false
+    },
+    "Variable": {
+      "text-color": "#cdd6f4",
+      "selected-text-color": "#cdd6f4",
+      "bold": false,
+      "italic": false
+    },
+    "ControlFlow": {
+      "text-color": "#cba6f7",
+      "selected-text-color": "#cba6f7",
+      "bold": true,
+      "italic": false
+    },
+    "Operator": {
+      "text-color": "#89dceb",
+      "selected-text-color": "#89dceb",
+      "bold": false,
+      "italic": false
+    },
+    "BuiltIn": {
+      "text-color": "#f38ba8",
+      "selected-text-color": "#f38ba8",
+      "bold": false,
+      "italic": false
+    },
+    "Extension": {
+      "text-color": "#f5c2e7",
+      "selected-text-color": "#f5c2e7",
+      "bold": false,
+      "italic": false
+    },
+    "Preprocessor": {
+      "text-color": "#f5c2e7",
+      "selected-text-color": "#f5c2e7",
+      "bold": false,
+      "italic": false
+    },
+    "Attribute": {
+      "text-color": "#f9e2af",
+      "selected-text-color": "#f9e2af",
+      "bold": false,
+      "italic": false
+    },
+    "Char": {
+      "text-color": "#a6e3a1",
+      "selected-text-color": "#a6e3a1",
+      "bold": false,
+      "italic": false
+    },
+    "SpecialChar": {
+      "text-color": "#a6e3a1",
+      "selected-text-color": "#a6e3a1",
+      "bold": false,
+      "italic": false
+    },
+    "String": {
+      "text-color": "#a6e3a1",
+      "selected-text-color": "#a6e3a1",
+      "bold": false,
+      "italic": false
+    },
+    "VerbatimString": {
+      "text-color": "#a6e3a1",
+      "selected-text-color": "#a6e3a1",
+      "bold": false,
+      "italic": false
+    },
+    "SpecialString": {
+      "text-color": "#f5c2e7",
+      "selected-text-color": "#f5c2e7",
+      "bold": false,
+      "italic": false
+    },
+    "Import": {
+      "text-color": "#f5c2e7",
+      "selected-text-color": "#f5c2e7",
+      "bold": false,
+      "italic": false
+    },
+    "DataType": {
+      "text-color": "#f9e2af",
+      "selected-text-color": "#f9e2af",
+      "bold": false,
+      "italic": false
+    },
+    "DecVal": {
+      "text-color": "#fab387",
+      "selected-text-color": "#fab387",
+      "bold": false,
+      "italic": false
+    },
+    "BaseN": {
+      "text-color": "#fab387",
+      "selected-text-color": "#fab387",
+      "bold": false,
+      "italic": false
+    },
+    "Float": {
+      "text-color": "#fab387",
+      "selected-text-color": "#fab387",
+      "bold": false,
+      "italic": false
+    },
+    "Constant": {
+      "text-color": "#fab387",
+      "selected-text-color": "#fab387",
+      "bold": false,
+      "italic": false
+    },
+    "Comment": {
+      "text-color": "#7f849c",
+      "selected-text-color": "#7f849c",
+      "bold": false,
+      "italic": true
+    },
+    "Documentation": {
+      "text-color": "#7f849c",
+      "selected-text-color": "#7f849c",
+      "bold": false,
+      "italic": true
+    },
+    "Annotation": {
+      "text-color": "#f9e2af",
+      "selected-text-color": "#f9e2af",
+      "bold": false,
+      "italic": false
+    },
+    "CommentVar": {
+      "text-color": "#7f849c",
+      "selected-text-color": "#7f849c",
+      "bold": false,
+      "italic": true
+    },
+    "Other": {
+      "text-color": "#bac2de",
+      "selected-text-color": "#bac2de",
+      "bold": false,
+      "italic": false
+    },
+    "Others": {
+      "text-color": "#bac2de",
+      "selected-text-color": "#bac2de",
+      "bold": false,
+      "italic": false
+    },
+    "Alert": {
+      "text-color": "#f38ba8",
+      "background-color": "#313244",
+      "selected-text-color": "#f38ba8",
+      "bold": true,
+      "italic": false
+    },
+    "Error": {
+      "text-color": "#f38ba8",
+      "selected-text-color": "#f38ba8",
+      "bold": true,
+      "italic": false
+    },
+    "Warning": {
+      "text-color": "#f9e2af",
+      "selected-text-color": "#f9e2af",
+      "bold": true,
+      "italic": false
+    },
+    "Information": {
+      "text-color": "#94e2d5",
+      "selected-text-color": "#94e2d5",
+      "bold": false,
+      "italic": false
+    },
+    "RegionMarker": {
+      "text-color": "#6c7086",
+      "selected-text-color": "#6c7086",
+      "bold": false,
+      "italic": false
+    }
+  },
+  "custom-styles": {}
+}

@@ -1,0 +1,23 @@
+meta:
+  name: brand.yml
+  link: https://posit-dev.github.io/brand-yml
+
+logo:
+  images:
+    white: datatreehouse.png
+  small: white
+  medium: white
+  large: white
+
+typography:
+  fonts:
+    - family: IBM Plex Mono
+      source: google
+
+  # ggdth uses ggplot's generic "sans" family, so mirror it with the
+  # system sans stack instead of a web font
+  base: sans-serif
+  headings:
+    family: sans-serif
+    weight: 700
+  monospace: IBM Plex Mono

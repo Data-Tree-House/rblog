@@ -1,0 +1,25 @@
+---
+title: "Blog Posts"
+listing:
+  id: blog-posts
+  contents: posts
+  feed: true
+  sort: "date desc"
+  type: grid
+  categories: true
+  grid-columns: 3
+  sort-ui: [title, date]
+  filter-ui: [title, date]
+  image-placeholder: brand/datatreehouse.png
+  date-format: iso
+  fields: [image, date, title, description, reading-time]
+page-layout: full
+title-block-banner: false
+---
+
+This is a collection of all my analytics I've done in R. For more general blog posts, refer to [datatreehouse.org](https://datatreehouse.org).
+
+::: {#blog-posts}
+:::
+
+This website was built using [Quarto](https://www.quarto.com).

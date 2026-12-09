@@ -1,0 +1,49 @@
+project:
+  type: website
+  execute-dir: project
+
+
+website:
+  description: "R blogs for datatreehouse"
+  site-url: https://rblog.datatreehouse.org # you must change this appropriately for RSS feeds to work properly
+  title: "rblog.datatreehouse.org"
+  back-to-top-navigation: true
+  bread-crumbs: true
+  repo-url: https://github.com/data-tree-house/rblog
+  repo-actions: [source]
+  page-footer:
+    left: "Copyright 2026, datatreehouse.org"
+  cookie-consent:
+    type: express
+    style: simple
+    palette: light
+  navbar:
+    search: true
+    left:
+      - text: "About"
+        href: about.qmd
+    right:
+      - icon: github
+        href: https://github.com/data-tree-house
+format:
+  html:
+    embed-resources: true
+    link-external-icon: true
+    link-external-newwindow: true
+    citations-hover: true
+    footnotes-hover: true
+    crossrefs-hover: true
+    theme:
+      light: flatly
+      dark: darkly
+    highlight-style:
+      light: brands/catppuccin-latte.theme
+      dark: brands/catppuccin-mocha.theme
+    css: styles.css
+    include-in-header: _includes/umami.html
+
+editor: visual
+
+brand:
+  light: brands/_brand-light.yml
+  dark: brands/_brand-dark.yml

@@ -1,0 +1,19 @@
+# Quarto
+/.quarto/
+/_site/
+*_files/
+/site_libs/
+
+# R
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rcheck/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+**/*.quarto_ipynb

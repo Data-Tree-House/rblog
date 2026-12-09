@@ -1,0 +1,15 @@
+---
+title: "About"
+image: brand/datatreehouse.png
+about:
+  template: jolla
+  links:
+    - icon: github
+      text: Github
+      href: https://github.com/data-tree-house
+
+---
+
+This website is not here to replace the official [datatreehouse.org](https://datatreehouse.org) website.
+No, this is a website dedicated to my publishing of RMarkdown files. Sort of like the "behind the scenes"
+of the making of my plots. Yes, you can read it on GitHub, but I just feel like this is so much better!

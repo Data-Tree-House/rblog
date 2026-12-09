@@ -1,0 +1,21 @@
+meta:
+  name: brand.yml (dark)
+  link: https://posit-dev.github.io/brand-yml
+
+logo:
+  images:
+    white: datatreehouse.png
+  small: white
+  medium: white
+  large: white
+
+typography:
+  fonts:
+    - family: IBM Plex Mono
+      source: google
+
+  base: sans-serif
+  headings:
+    family: sans-serif
+    weight: 700
+  monospace: IBM Plex Mono

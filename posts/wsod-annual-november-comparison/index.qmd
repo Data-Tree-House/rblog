@@ -1,0 +1,178 @@
+---
+title: "Are we ready for the super El Niño?"
+description: "With the super El Niño on it's way, I thought it would be interesting to analyze the state of our dams compared to last year"
+author: "Johan"
+categories: [analysis]
+image: "/plots/ready_for_super_el_nino.png"
+draft: false
+date: "2026-12-07"
+# date-modified: "2026-12-08"
+freeze: true
+page-navigation: true
+format:
+    html:
+      other-links:
+        - text: Download Data
+          href: https://d-th.link/sod-12-2026
+          icon: filetype-csv
+---
+
+Fortunately, I've been scraping dam data for some time now from the [weekly state of dams](https://www.dws.gov.za/hydrology/Weekly/Province.aspx), so I'm in the fortunate position to compare data from the two years.
+
+## Packages
+
+The packages used in this analysis
+
+```{r}
+#| label: lib-load
+#| message: false
+#| warning: false
+
+library("ggdth")
+library(tidyverse)
+library(tibble)
+library(lubridate)
+library(scales)
+```
+
+## Data load
+
+The data is available on the datatreehouse public datalake. Most of the data is prepared. Just need to do some data transformations.
+
+```{r}
+data_link = "d-th.link/sod-12-2026"
+df <- read.csv(paste0("https://", data_link)) %>%
+  tibble::as_tibble() %>%
+  mutate(reported_on = lubridate::ymd(reported_on),
+         province = factor(province)) %>%
+  select(-report_id, -dam_id)
+
+glimpse(df)
+```
+
+We'll be comparing the following two dates:
+
+```{r}
+df %>%
+  distinct(reported_on)
+```
+
+We have the same number of dams on both reporting dates:
+
+```{r}
+df %>%
+  count(reported_on)
+```
+
+## Calculating new FSC and PCT Filled per province
+
+The department of water and sanitation reports on the percentage filled for each dam for their full storage capacity in million cubic meters. The biggest dam is obviously the Gariep Dam:
+
+```{r}
+df %>%
+  filter(dam_name == "Gariep Dam") %>%
+  select(reported_on, dam_name, fsc, current_storage, pct_filled)
+```
+
+Since we'll be comparing provinces, we'll calculate a new percentage based on FSC
+
+```{r}
+df_province <- df %>%
+  group_by(reported_on, province) %>%
+  summarize(
+    total_fsc = sum(fsc, na.rm=TRUE),
+    current_storage = sum(current_storage, na.rm=TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(pct_filled = current_storage / total_fsc) %>%
+  arrange(desc(province))
+df_province
+```
+
+Why did we go this route? Well, taking the average of percentage would have given us the wrong answer:
+
+```{r}
+df %>%
+  group_by(reported_on, province, .groups = "drop") %>%
+  summarize(avg_pct = mean(pct_filled, na.rm=TRUE)) %>%
+  arrange(desc(province))
+```
+
+Next we define some constants we'll be using throughout our plots:
+
+```{r}
+dth_colors = get_dth_colors()
+province_mapping = c(
+    "WESTERN_CAPE"  = "Western Cape",
+    "NORTHERN_CAPE" = "Northern Cape",
+    "NORTH_WEST"    = "North West",
+    "MPUMALANGA"    = "Mpumalanga",
+    "LIMPOPO"       = "Limpopo",
+    "KWAZULU_NATAL" = "KwaZulu-Natal",
+    "GAUTENG"       = "Gauteng",
+    "FREE_STATE"    = "Free State",
+    "EASTERN_CAPE"  = "Eastern Cape")
+```
+
+```{r}
+#| message: false
+#| warning: false
+#| fig-height: 7
+#| fig-width: 7
+#| code-fold: true
+#| code-summary: "Show the code"
+
+
+bar_width = 0.7
+
+p1 <- df_province %>%
+  mutate(reported_on = paste(day(reported_on), month(reported_on, label = TRUE), year(reported_on)),
+         reported_on = factor(reported_on)) %>%
+  ggplot(aes(
+    x=pct_filled,
+    y=fct_reorder(province, pct_filled, .desc=TRUE),
+    fill=reported_on)) +
+  geom_col(
+    position = position_dodge2(width = bar_width, reverse = TRUE),
+    width = bar_width) +
+  geom_text(
+    aes(label = scales::percent(pct_filled, accuracy = 2)),
+    position = position_dodge2(width = bar_width, reverse = TRUE),
+    hjust = -0.15,
+    size = 3) +
+  scale_y_discrete(labels = province_mapping) +
+  scale_x_continuous(
+    labels = scales::percent,
+    breaks = c(.5, .75, 1)) +
+  coord_cartesian(xlim = c(.5, 1.1)) +
+  labs(
+    title="Are we ready for the super El Niño?",
+    subtitle = "Comparing dam levels from each province to last year",
+    y = NULL,
+    x = "% Filled",
+    fill = NULL,
+    caption = paste("Source: www.dws.gov.za\nData: ", data_link)) +
+  scale_fill_manual(
+    values = c(
+      "1 Dec 2025" = dth_colors[["dth_grey"]],
+      "30 Nov 2026" = dth_colors[["dth_orange"]]
+    )) +
+  theme_dth_light() +
+  theme(legend.position = c(.90,.91))
+
+p1
+```
+
+```{r}
+#| include: false
+
+ggsave(
+  plot=p1,
+  filename="plots/ready_for_super_el_nino.png",
+  height=7,
+  width=7,
+  dpi=400,
+)
+```
+
+
