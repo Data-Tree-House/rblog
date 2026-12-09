@@ -2,6 +2,7 @@
 title: "Gallery"
 page-layout: full
 lightbox: true
+freeze: false
 ---
 
 All the plots from the blog posts. Click an image to enlarge it.

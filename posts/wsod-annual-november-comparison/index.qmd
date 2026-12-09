@@ -1,9 +1,9 @@
 ---
 title: "Are we ready for the super El Niño?"
-description: "With the super El Niño on it's way, I thought it would be interesting to analyze the state of our dams compared to last year"
+description: "With the super El Niño on its way, I thought it would be interesting to analyze the state of our dams compared to last year"
 author: "Johan"
 categories: [analysis]
-image: "/plots/ready_for_super_el_nino.png"
+image: "/plots/cpt_ready_for_super_el_nino.png"
 draft: false
 date: "2026-12-07"
 # date-modified: "2026-12-08"
@@ -13,95 +13,51 @@ page-navigation: true
 format:
     html:
       other-links:
-        - text: Download Data
+        - text: Download 30 Nov 2026 and 1 Dec 2025
           href: https://d-th.link/sod-12-2026
+          icon: filetype-csv
+        - text: Download CPT big 6 2000 to April 2026
+          href: https://d-th.link/cpt-big-6
           icon: filetype-csv
 ---
 
-Fortunately, I've been scraping dam data for some time now from the [weekly state of dams](https://www.dws.gov.za/hydrology/Weekly/Province.aspx), so I'm in the fortunate position to compare data from the two years.
+A few weeks ago, my WhatsApp community group got busy. An alert was sent (an AI-generated poster) stating that level 1 (10%) water restrictions would be applied from 1 December in response to a lack of rainfall since May 2026.
 
-## Packages
+While the City of Cape Town already does a *very good* analysis of their big 6 dams ([see their weekly reports](https://www.capetown.gov.za/family-and-home/residential-utility-services/residential-water-and-sanitation-services/this-weeks-dam-levels/) and [current week](https://www.capetown.gov.za/media/nejl51ki/damlevels.pdf)), I decided that it would be interesting to conduct an analysis on my side as well, just to see if I agree with their conclusions!
 
-The packages used in this analysis
+Fortunately, I've been scraping dam data for some time now from the [weekly state of dams](https://www.dws.gov.za/hydrology/Weekly/Province.aspx), so I'm in a position to compare data. If you want to download the data I used for this analysis, I've already done the table joins in my data warehouse and saved the results in my data lake:
+
+- [d-th.link/sod-12-2026](https://d-th.link/sod-12-2026)
+- [d-th.link/cpt-big-6](https://d-th.link/cpt-big-6)
+
+If you want to have a look at the scraper I made, it's available [on my GitHub](https://github.com/Data-Tree-House/scraper-weekly-state-of-dams).
+
+## How do all the provinces compare to last year?
+
+### Data cleaning
+
+As mentioned, the data for this analysis can be found here:
+
+```{r}
+data_link = "d-th.link/sod-12-2026"
+big_6_data_link <- "d-th.link/cpt-big-6"
+```
 
 ```{r}
 #| label: lib-load
 #| message: false
 #| warning: false
+#| code-fold: true
+#| code-summary: "Library imports and constants"
 
+# Libraries used in this analysis
 library("ggdth")
 library(tidyverse)
 library(tibble)
 library(lubridate)
 library(scales)
-```
 
-## Data load
-
-The data is available on the datatreehouse public datalake. Most of the data is prepared. Just need to do some data transformations.
-
-```{r}
-data_link = "d-th.link/sod-12-2026"
-df <- read.csv(paste0("https://", data_link)) %>%
-  tibble::as_tibble() %>%
-  mutate(reported_on = lubridate::ymd(reported_on),
-         province = factor(province)) %>%
-  select(-report_id, -dam_id)
-
-glimpse(df)
-```
-
-We'll be comparing the following two dates:
-
-```{r}
-df %>%
-  distinct(reported_on)
-```
-
-We have the same number of dams on both reporting dates:
-
-```{r}
-df %>%
-  count(reported_on)
-```
-
-## Calculating new FSC and PCT Filled per province
-
-The department of water and sanitation reports on the percentage filled for each dam for their full storage capacity in million cubic meters. The biggest dam is obviously the Gariep Dam:
-
-```{r}
-df %>%
-  filter(dam_name == "Gariep Dam") %>%
-  select(reported_on, dam_name, fsc, current_storage, pct_filled)
-```
-
-Since we'll be comparing provinces, we'll calculate a new percentage based on FSC
-
-```{r}
-df_province <- df %>%
-  group_by(reported_on, province) %>%
-  summarize(
-    total_fsc = sum(fsc, na.rm=TRUE),
-    current_storage = sum(current_storage, na.rm=TRUE),
-    .groups = "drop"
-  ) %>%
-  mutate(pct_filled = current_storage / total_fsc) %>%
-  arrange(desc(province))
-df_province
-```
-
-Why did we go this route? Well, taking the average of percentage would have given us the wrong answer:
-
-```{r}
-df %>%
-  group_by(reported_on, province, .groups = "drop") %>%
-  summarize(avg_pct = mean(pct_filled, na.rm=TRUE)) %>%
-  arrange(desc(province))
-```
-
-Next we define some constants we'll be using throughout our plots:
-
-```{r}
+# Some global variables to help us out
 dth_colors = get_dth_colors()
 province_mapping = c(
     "WESTERN_CAPE"  = "Western Cape",
@@ -113,15 +69,90 @@ province_mapping = c(
     "GAUTENG"       = "Gauteng",
     "FREE_STATE"    = "Free State",
     "EASTERN_CAPE"  = "Eastern Cape")
+
+big_6_name_mapping <- c(
+  'Wemmershoek Dam' = 'Wemmershoek',
+  'Steenbras Dams' = 'Steenbras Dams',
+  'Voelvlei Dam' = 'Voëlvlei',
+  'Theewaterskloof Dam' = 'Theewaterskloof',
+  'Berg River Dam' = 'Berg River')
 ```
+
+All that's left is some final-mile data cleaning to get everything ready for analysis:
+
+```{r}
+df <- read.csv(paste0("https://", data_link)) %>%
+  tibble::as_tibble() %>%
+  mutate(reported_on = lubridate::ymd(reported_on),
+         province = factor(province)) %>%
+  select(-report_id, -dam_id)
+
+glimpse(df)
+```
+
+Looking good!
+
+Unfortunately, the [weekly state of dams](https://www.dws.gov.za/hydrology/Weekly/Province.aspx) only releases reports **weekly**, so the two closest reports I'll be using are:
+
+```{r}
+df %>%
+  distinct(reported_on)
+```
+
+Those are close enough! Also, a quick double-check that we have the same number of dams on both reporting dates:
+
+```{r}
+df %>%
+  count(reported_on)
+```
+
+### Calculating new FSC and % filled per province
+
+The Department of Water and Sanitation reports the percentage filled for each dam, based on its full storage capacity (FSC) in million cubic meters (what an interesting unit!). The biggest dam is obviously the Gariep Dam:
+
+```{r}
+df %>%
+  filter(dam_name == "Gariep Dam") %>%
+  select(reported_on, dam_name, fsc, current_storage, pct_filled)
+```
+
+Since we'll be comparing provinces, we'll calculate a new percentage based on FSC:
+
+```{r}
+df_province <- df %>%
+  group_by(reported_on, province) %>%
+  summarize(
+    total_fsc = sum(fsc, na.rm=TRUE),
+    current_storage = sum(current_storage, na.rm=TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(pct_filled = current_storage / total_fsc) %>%
+  arrange(desc(province))
+
+df_province
+```
+
+Why did we go this route? Well, taking the average of the percentages would have given us the wrong answer:
+
+```{r}
+df %>%
+  group_by(reported_on, province, .groups = "drop") %>%
+  summarize(avg_pct = mean(pct_filled, na.rm=TRUE)) %>%
+  filter(province == "WESTERN_CAPE")
+```
+
+See? Totally different!
+
+### Plotting % filled per province
+
+Finally, with a lot of code, we can make a nice bar plot comparing provinces:
 
 ```{r}
 #| message: false
 #| warning: false
 #| output: false
 #| code-fold: true
-#| code-summary: "Show the code"
-
+#| code-summary: "Show the code for the plot"
 
 bar_width = 0.7
 
@@ -146,8 +177,8 @@ p1 <- df_province %>%
     breaks = c(.5, .75, 1)) +
   coord_cartesian(xlim = c(.5, 1.1)) +
   labs(
-    title="Are we ready for the super El Niño?",
-    subtitle = "Comparing dam levels from each province to last year",
+    title="Are the provinces ready for the El Niño?",
+    subtitle = "Comparing each province's dam levels to last year",
     y = NULL,
     x = "% Filled",
     fill = NULL,
@@ -170,3 +201,202 @@ ggsave(
 ```
 
 ![](/plots/ready_for_super_el_nino.png){width="80%" fig-align="center" fig-alt="Bar chart comparing dam levels per province on 1 Dec 2025 and 30 Nov 2026"}
+
+## Zooming in on the City of Cape Town's Big 6
+
+It is interesting to note that the Western Cape looks exactly the same as last year. So [where is the worry coming from](https://www.capetown.gov.za/media-and-news/capetonians-called-to-use-10-less-water-under-level-1-restrictions-this-summer/)?
+
+```{r}
+df %>%
+  filter(province == "WESTERN_CAPE") %>%
+  distinct(dam_name) %>%
+  nrow()
+```
+
+Well, the City of Cape Town doesn't care about all 44 dams in the Western Cape. It only cares about the [big 6](https://www.capetown.gov.za/family-and-home/residential-utility-services/residential-water-and-sanitation-services/this-weeks-dam-levels/) dams:
+
+1.  Theewaterskloof
+2.  Voëlvlei
+3.  Berg River
+4.  Wemmershoek
+5.  Steenbras Lower
+6.  Steenbras Upper
+
+```{r}
+#| code-fold: true
+#| code-summary: "Defining the big 6"
+
+cpt_big_6_dams <- c('Wemmershoek Dam', 'Steenbras-Lower Dam', 'Steenbras-Upper Dam', 'Voelvlei Dam', 'Theewaterskloof Dam', 'Berg River Dam')
+```
+
+### Steenbras upper and lower
+
+It is important to note that we can't compare percentages! The Steenbras-Lower dam (lower reservoir) pumps water to the Steenbras-Upper dam (upper reservoir) to help meet peak electricity demand in Cape Town. Water is released through turbines from the upper reservoir at peak demand and pumped back up overnight using surplus power.
+
+![](./steenbras.jpg){width="80%" fig-align="center" fig-alt="Steenbras Upper and Lower reservoirs"}
+
+Since I have the data available, I can even show it in this plot:
+
+```{r}
+#| warning: false
+#| code-fold: true
+#| code-summary: Plotting Steenbras Upper and Lower
+
+df_big_6_all_time <- read.csv(paste0("https://", big_6_data_link)) %>%
+  as_tibble() %>%
+  mutate(reported_on = lubridate::ymd(reported_on))
+
+# glimpse(df_big_6)
+
+p2 <- df_big_6_all_time %>%
+  filter(dam_name %in% c('Steenbras-Upper Dam', 'Steenbras-Lower Dam'),
+         reported_on > ymd("2020-01-01"),
+         reported_on < ymd("2026-01-01")) %>%
+  arrange(reported_on) %>%
+  slice(seq(1, n(), by = 7)) %>%
+  ggplot(aes(x=reported_on, y=pct_filled, color=dam_name)) +
+  geom_line(alpha=.7) +
+  geom_smooth(method="loess", se = FALSE, span = 0.06, linewidth = 1.1) +
+  scale_y_continuous(
+    labels = scales::percent,
+    breaks = c(.25, .5, .75, 1)) +
+  scale_color_dth() +
+  theme_dth_light() +
+  coord_cartesian(ylim = c(.25, 1.1)) +
+  theme(legend.position = c(.85,.12)) +
+  labs(
+    title="Dance Between Steenbras Upper & Lower",
+    subtitle = "Since Steenbras-Lower pumps water to Steenbras-Upper,\nyou can't rely on dam percentages for data analytics",
+    x = "Reported On",
+    y = "% Filled",
+    color = NULL,
+    caption = paste("Source: odp-cctegis.opendata.arcgis.com\nData: ", big_6_data_link))
+
+ggsave(
+  plot=p2,
+  filename="plots/dance_between_streenbras_upper_and_lower.png",
+  height=7,
+  width=7,
+  dpi=400,
+)
+```
+
+![](/plots/dance_between_streenbras_upper_and_lower.png){width="80%" fig-align="center" fig-alt="Line chart of the dance between Steenbras Upper and Lower"}
+
+That is why the percentage should be the very last step in the analytics when performing dam data analysis.
+
+### Comparing the big 6 to last year
+
+So, if we apply the same data steps as above but filter only the big 6:
+
+```{r}
+df %>%
+    filter(dam_name %in% cpt_big_6_dams) %>%
+    group_by(reported_on, province) %>%
+    summarize(
+        total_fsc = sum(fsc, na.rm=TRUE),
+        current_storage = sum(current_storage, na.rm=TRUE),
+        .groups = "drop"
+    ) %>%
+    mutate(pct_filled = current_storage / total_fsc) %>%
+    arrange(desc(province))
+```
+
+We see the data everyone is talking about! The big dams are currently (end of November 2026) sitting at 66%, which is indeed 13% lower than last year. Phew! The sanity check is paying off! OK, now instead of comparing provinces like above, we can look at the individual dams in the big 6:
+
+```{r}
+df_big_6 <- df %>%
+  filter(dam_name %in% cpt_big_6_dams) %>%
+  mutate(
+    dam_name = case_when(
+      dam_name == "Steenbras-Lower Dam" ~ "Steenbras Dams",
+      dam_name == "Steenbras-Upper Dam" ~ "Steenbras Dams",
+      TRUE ~ dam_name
+    )
+  ) %>%
+  group_by(reported_on, dam_name) %>%
+  summarize(
+    total_fsc = sum(fsc, na.rm=TRUE),
+    current_storage = sum(current_storage, na.rm=TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(pct_filled = current_storage / total_fsc) %>%
+  arrange(desc(total_fsc))
+df_big_6
+```
+
+Finally, we can make the same plot for the big 6:
+
+```{r}
+#| message: false
+#| warning: false
+#| output: false
+#| code-fold: true
+#| code-summary: "Show the code for the plot"
+
+p3 <- df_big_6 %>%
+  mutate(reported_on = paste(day(reported_on), month(reported_on, label = TRUE), year(reported_on)),
+         reported_on = factor(reported_on)) %>%
+  ggplot(aes(
+    x=pct_filled,
+    y=fct_reorder(dam_name, total_fsc, .desc=FALSE),
+    fill=reported_on)) +
+  geom_col(
+    position = position_dodge2(width = bar_width, reverse = TRUE),
+    width = bar_width) +
+  geom_text(
+    aes(label = scales::percent(pct_filled, accuracy = 2)),
+    position = position_dodge2(width = bar_width, reverse = TRUE),
+    hjust = -0.15,
+    size = 3) +
+  scale_y_discrete(labels = big_6_name_mapping) +
+  scale_x_continuous(
+    labels = scales::percent,
+    breaks = c(0, .25,.5, .75, 1)) +
+  coord_cartesian(xlim = c(0, 1.1)) +
+  labs(
+    title="Is Cape Town ready for the El Niño?",
+    subtitle = "Comparing the big 6 dams' levels to last year",
+    y = NULL,
+    x = "% Filled",
+    fill = NULL,
+    caption = paste("Source: www.dws.gov.za\nData: ", data_link)) +
+  scale_fill_manual(
+    values = c(
+      "1 Dec 2025" = dth_colors[["dth_grey"]],
+      "30 Nov 2026" = dth_colors[["dth_orange"]]
+    )) +
+  theme_dth_light() +
+  theme(legend.position = c(.90,.91))
+
+ggsave(
+  plot=p3,
+  filename="plots/cpt_ready_for_super_el_nino.png",
+  height=7,
+  width=7,
+  dpi=400,
+)
+```
+
+![](/plots/cpt_ready_for_super_el_nino.png){width="80%" fig-align="center" fig-alt="Bar chart comparing dam levels per big 6 dam on 1 Dec 2025 and 30 Nov 2026"}
+
+## Conclusion
+
+So to get back to the final question: "Are we ready for the El Niño?"
+
+Well, it is clear from the [report](https://www.capetown.gov.za/media/nejl51ki/damlevels.pdf) and this data analysis that we're in a worse position than last year, but we've been in far worse conditions. Back in 2018, we [got as low as 20%](https://capetowndamlevels.co.za/articles/cape-town-drought-case-study/). The City of Cape Town has acted fast with its level 1 restrictions.
+
+How will the restrictions be enforced? Well, firstly, the [tariffs have been increased](https://www.capetown.gov.za/media/bund4jvi/water-and-sanitation-water-tariffs.pdf) compared to [this pricing table](https://www.capetown.gov.za/media/j3obekxm/55-water-and-sanitation-services-water-level-water-wise-no-restriction.pdf):
+
+| Step | Level 1 (incl. VAT) | Normal (incl. VAT) | Extra per kl |
+|----|----|----|----|
+| Step 1 (0 to 6 kl) | R25.85 | R25.05 | R0.80 |
+| Step 2 (\>6 to 10.5 kl) | R36.76 | R34.42 | R2.34 |
+| Step 3 (\>10.5 to 35 kl) | R61.37 | R54.60 | R6.77 |
+| Step 4 (\>35 kl) | R147.77 | R109.98 | R37.79 |
+
+The price is not much different in the lower steps but increases dramatically when you get to step 4. Also, [according to iol.co.za](https://iol.co.za/news/south-africa/2026-12-02-cape-town-level-1-water-restrictions-permitted-use-fines-and-tariffs/), breaking the rules might result in fines ranging from R500 to R7,000.
+
+So I'm bullish enough to say we're ready! We acted very fast, perhaps applying the lessons we learned back in 2018.
+
+Like my work? [Buy me a coffee!](https://pos.snapscan.io/qr/Ew6rBAsV)
