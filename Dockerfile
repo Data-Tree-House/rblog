@@ -7,8 +7,8 @@ RUN wget -q https://quarto.org/download/latest/quarto-linux-amd64.deb -O quarto.
     rm quarto.deb
 
 COPY . .
-RUN quarto render --to html
+RUN quarto render
 
 FROM nginx:alpine
-COPY --from=builder /site/_site /usr/share/nginx/html
+COPY --from=builder /site/public /usr/share/nginx/html
 EXPOSE 80

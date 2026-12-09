@@ -1,6 +1,7 @@
 # Quarto
 /.quarto/
 /_site/
+/public/
 *_files/
 /site_libs/
 
