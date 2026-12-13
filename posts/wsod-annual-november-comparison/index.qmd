@@ -2,7 +2,7 @@
 title: "Are we ready for the super El Niño?"
 description: "With the super El Niño on its way, I thought it would be interesting to analyze the state of our dams compared to last year"
 author: "Johan"
-categories: [analysis]
+categories: [analysis, dams]
 image: "/plots/cpt_ready_for_super_el_nino.png"
 draft: false
 date: "2026-12-07"
