@@ -1,6 +1,6 @@
 ---
-title: "Throwback to Cape Town day 0"
-description: "A look at what the dam levels normally look like for Cape Town, compared with the lead-up to day 0 in 2018"
+title: "Throwback to the Cape Town water crisis"
+description: "A look at what the dam levels normally look like for Cape Town, compared with the run-up to Day Zero in 2018"
 author: "Johan"
 categories: [analysis, dams]
 image: "/plots/cpt_throwback_leading_up_to_day_0.png"
@@ -18,18 +18,15 @@ format:
           icon: filetype-csv
 ---
 
-Following up with my [previous post](https://rblog.datatreehouse.org/posts/wsod-annual-november-comparison/), a user on LinkedIn suggested that I look at how our current percentage compares to the years that led up to "day 0" back in 2018.
+Following up with my [previous post](https://rblog.datatreehouse.org/posts/wsod-annual-november-comparison/), a user on LinkedIn suggested that I look at how our current percentage compares to the years in the run-up to Day Zero back in 2018.
 
 I'll be using the same full historic dataset from the previous post. You can download it here:
 
 [d-th.link/cpt-big-6](https://d-th.link/cpt-big-6)
 
-
 ```{r}
 big_6_data_link <- "d-th.link/cpt-big-6"
 ```
-
-
 
 ```{r}
 #| label: lib-load
@@ -44,6 +41,7 @@ library(tidyverse)
 library(tibble)
 library(lubridate)
 library(scales)
+library(ggrepel)
 
 # Some global values
 dth_colors = get_dth_colors()
@@ -56,14 +54,9 @@ big_6_name_mapping <- c(
 
 ```
 
-
 ## Basic data prep
 
-Similar to the previous post, the data is fairly ready! I'll just read it in,
-prepare some of the columns and filter out the reports from 29 January 2026 onwards.
-The dam reports are daily prior to this date, since the data
-was downloaded from the [Open Data Portal](https://odp-cctegis.opendata.arcgis.com/search?q=Dam%20Levels%20from%202000). It's a very nice database that offers daily dam readings from 1 January 2000 all the way to 29 January 2026.
-
+Similar to the previous post, the data is fairly ready! I'll just read it in, prepare some of the columns and filter out the reports from 29 January 2026 onwards. The dam reports are daily prior to this date, since the data was downloaded from the [Open Data Portal](https://odp-cctegis.opendata.arcgis.com/search?q=Dam%20Levels%20from%202000). It's a very nice database that offers daily dam readings from 1 January 2000 all the way to 29 January 2026.
 
 ```{r}
 df_big_6_all_time <- read.csv(paste0("https://", big_6_data_link)) %>%
@@ -74,9 +67,7 @@ df_big_6_all_time <- read.csv(paste0("https://", big_6_data_link)) %>%
 
 ```
 
-For this step, I combined the Steenbras upper and lower dams, grouped by reported date,
-and calculated the total full storage capacity, very similar to the previous post. From there,
-I can calculate the current storage and get the percentage filled based on all 6 dams.
+For this step, I combined the Steenbras upper and lower dams, grouped by reported date, and calculated the total full storage capacity, very similar to the previous post. From there, I can calculate the current storage and get the percentage filled based on all 6 dams.
 
 The difference this time is that I also need to calculate the day of the year and the report year. This is necessary if I want to plot every year on the same x-axis. That way, we can compare every year's January with every other year's, instead of getting a spaghetti noodle of year-on-year data. The day of the year can take on any year; I chose 2000, the first year in the dataset.
 
@@ -102,10 +93,9 @@ dam_levels_per_day <- df_big_6_all_time %>%
   select(reported_on, pct_filled, day_of_year, report_year)
 ```
 
-## Plotting the years leading up to day 0
+## Plotting the years in the run-up to Day Zero
 
-From there, I can make the plot I had in mind. I start by plotting the "active lines"
-by filtering the dataset for the years of interest, in this case 2016, 2017 and 2018.
+From there, I can make the plot I had in mind. I start by plotting the "active lines" by filtering the dataset for the years of interest, in this case 2016, 2017 and 2018.
 
 Next, I plot the "inactive" lines using the same trick, but filtering out the active years instead. Lastly, I add a dotted line and a single dot to show where we are today (the day of writing this post).
 
@@ -152,8 +142,8 @@ p1 <- dam_levels_per_day %>%
     plot.caption.position = "plot"
   ) +
     labs(
-    title="Throwback to Cape Town day 0",
-    subtitle = "Looking back at what the dam levels looked like leading up \nto day 0 in 2018 and comparing them to where we are\non 10 December 2026",
+    title="Throwback to the Cape Town water crisis",
+    subtitle = "Looking back at what the dam levels looked like in the \nrun-up to Day Zero in 2018 and comparing them to where we are\non 10 December 2026",
     x = NULL,
     y = "% Filled",
     color = NULL,
@@ -169,25 +159,42 @@ ggsave(
 )
 ```
 
-![](/plots/cpt_throwback_leading_up_to_day_0.png){width="80%" fig-align="center" fig-alt="Leading up to day 0"}
+![](/plots/cpt_throwback_leading_up_to_day_0.png){width="80%" fig-align="center" fig-alt="Run-up to Day Zero"}
 
-As one can see, the day 0 we almost had in 2018 actually began back in 2016, when the
-year started with just more than 50% of the dams filled. The year went on and ended below 50%. Usually (as we'll see below), we end the year above 75% filled. This downward spiral continued in 2017, when we ended just above 25%. We were saved in 2018 by a good rainy season that peaked the dams at 75%.
+As one can see, the water crisis that nearly ended in Day Zero in 2018 actually began back in 2016, when the year started with just more than 50% of the dams filled. The year went on and ended below 50%. Usually (as we'll see below), we end the year above 75% filled. This downward spiral continued in 2017, when we ended just above 25%. We were saved in 2018 by a good rainy season that peaked the dams at 75%.
 
 Looking back at the events, we can plot the points [where the restrictions were applied](https://capetowndamlevels.co.za/articles/cape-town-water-restrictions/):
 
-
 ```{r}
 restriction_levels <- tibble(
-  reported_on = ymd(c("2016-01-01", "2016-11-01", "2017-06-01", "2017-09-01", "2018-01-01")),
-  label       = c("Level 2\nJan 2016", "Level 3\nNov 2016", "Level 4\nJun 2017",
-                  "Level 5\nSep 2017", "Level 6\nJan 2018"),
-  year        = c("2016", "2016", "2017", "2017", "2018")
+  reported_on = ymd(c(
+    "2016-01-01",
+    "2016-11-01",
+    "2017-02-01",
+    "2017-06-01",
+    "2017-07-01",
+    "2017-09-01",
+    "2018-01-01",
+    "2018-02-01",
+    # https://www.engineeringnews.co.za/article/capetonians-can-use-more-water-and-pay-less-2018-10-02
+    "2018-10-01",
+    # https://iol.co.za/news/south-africa/western-cape/2018-11-29-everydropcounts-cape-town-water-restrictions-lowered-to-level-3/
+    "2018-12-01"
+    )),
+  label = c(
+    "Level 2\nJan 2016",
+    "Level 3\nNov 2016",
+    "Level 3B\nFeb 2017",
+    "Level 4\nJun 2017",
+    "Level 4B\nJul 2017",
+    "Level 5\nSep 2017",
+    "Level 6\nJan 2018",
+    "Level 6B\nFeb 2018",
+    "Level 5\nOct 2018",
+    "Level 3\nDec 2018"),
 ) %>%
   mutate(
-    # same "map everything onto 2000" trick as your x axis
-    day_of_year = ymd(paste0("2000-", format(reported_on, "%m-%d"))),
-    # dam level on the first available day on/after each date
+    year = factor(year(reported_on)),
     pct_filled = map_dbl(reported_on, function(d) {
       dam_levels_per_day %>%
         filter(reported_on >= d) %>%
@@ -197,25 +204,61 @@ restriction_levels <- tibble(
     })
   )
 
-p3 <- p1 + geom_point(
+
+p3 <- dam_levels_per_day %>%
+  mutate(report_year = factor(report_year)) %>%
+  filter(
+    reported_on >= ymd("2016-01-01"),
+    reported_on < ymd("2019-01-01")) %>%
+  ggplot(aes(x=reported_on, y=pct_filled, group=report_year)) +
+  geom_line(
+    aes(color=report_year),
+    linewidth=focus_line_width) +
+  geom_point(
     data = restriction_levels,
-    aes(x = day_of_year, y = pct_filled, colour = year),
+    aes(x = reported_on, y = pct_filled, colour = year),
     size = 2,
     inherit.aes = FALSE,
     show.legend = FALSE) +
-  ggrepel::geom_label_repel(
+  geom_label_repel(
     data = restriction_levels,
-    aes(x = day_of_year, y = pct_filled, label = label, colour = year),
+    aes(x = reported_on, y = pct_filled, label = label, colour = year),
     size = 3,
     lineheight = .9,
-    fill = "white",
+    fill = "#fbfaf8",
     label.size = 0,
-    nudge_y = .15,
+    nudge_y = .25,
     segment.size = .3,
     min.segment.length = 0,
     seed = 42,
     inherit.aes = FALSE,
-    show.legend = FALSE)
+    show.legend = FALSE) +
+  scale_x_date(date_breaks = "4 month", date_labels = "%b") +
+  scale_y_continuous(
+    labels = scales::percent,
+    breaks = c(0, .25,.5, .75, 1)
+  ) +
+  coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c(
+    "2016" = dth_colors[["dth_blue"]],
+    "2017" = dth_colors[["dth_purple"]],
+    "2018" = dth_colors[["dth_orange"]],
+    na.value = "grey50"
+  )) +
+  theme_dth_light() +
+  theme(
+    legend.position = "bottom",
+    plot.title.position = "plot",
+    plot.caption.position = "plot"
+  ) +
+  labs(
+    title="Water restrictions in the run-up to Day Zero",
+    subtitle = "Looking back on how the water restrictions were applied\nas the dam levels dropped more and more",
+    x = NULL,
+    y = "% Filled",
+    color = NULL,
+    caption = paste("Source: odp-cctegis.opendata.arcgis.com\nData: ", big_6_data_link))
+
 
 ggsave(
   plot=p3,
@@ -226,10 +269,11 @@ ggsave(
 )
 ```
 
-![](/plots/cpt_throwback_leading_up_to_day_0_with_restrictions.png){width="80%" fig-align="center" fig-alt="Leading up to day 0 with restrictions"}
+![](/plots/cpt_throwback_leading_up_to_day_0_with_restrictions.png){width="80%" fig-align="center" fig-alt="Run-up to Day Zero with restrictions"}
+
+I like this plot. It's the same data as the first one, but this time taking the approach of a continuous timeline so that you can see how one year led into another.
 
 So the municipality acted appropriately in applying level 1 restrictions. Comparing this with the past, they applied level 2 restrictions in January 2016, when the dam levels were just below 55%.
-
 
 ## How do we compare with typical levels?
 
@@ -246,7 +290,6 @@ dam_levels_per_day_aggr <- dam_levels_per_day %>%
   mutate(report_year=2000)
 dam_levels_per_day_aggr
 ```
-
 
 Using this, we can plot a ribbon showing where the majority of the data falls, along with the median percentage filled.
 
@@ -306,4 +349,3 @@ ggsave(
 ![](/plots/cpt_median_compared_to_current.png){width="80%" fig-align="center" fig-alt="Median compared to current"}
 
 Comparing with this graph, we're definitely below the median percentage of previous years.
-
