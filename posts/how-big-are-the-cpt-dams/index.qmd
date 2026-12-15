@@ -1,0 +1,437 @@
+---
+title: "How big are the Cape Town dams really?"
+description: "If CPT's dams are 1 metre deep, how much of CPT would we cover?"
+author: "Johan"
+categories: [spatial, dams]
+image: "/plots/covering_cape_town_in_water.png"
+draft: false
+date: "2026-12-15"
+# date-modified: "2026-12-08"
+freeze: true
+lightbox: true
+page-navigation: true
+format:
+    html:
+      other-links:
+        - text: CPT Suburbs GeoPackage
+          href: https://d-th.link/ct_suburbs.gpkg
+          icon: globe-europe-africa
+---
+
+## My confused brain
+
+When I first opened [the weekly state of dams](https://www.dws.gov.za/hydrology/Weekly/ProvinceWeek.aspx?region=WC), my eyes went to the "FSC" and my jaw dropped in confusion. "So FSC means full storage capacity... and they measure this capacity in... million... cubic... metres... what?"
+
+If you're telling me that you know exactly what one million cubic metres of something looks like, you're lying to me and to yourself.
+
+Secondly, Cape Town is telling me that the dams are [63.3% full (as of 15 December 2026)](https://www.capetown.gov.za/family-and-home/residential-utility-services/residential-water-and-sanitation-services/this-weeks-dam-levels/)? Is that good or bad? Are we doomed at 50%? How much water is 63% of all our water?
+
+This is where spatial data science can help us out. The [previous blog post](https://rblog.datatreehouse.org/posts/cpt-suburbs-geopackage/) was leading up to this moment.
+
+My goal is simple... I want to cover the map of Cape Town with the amount of water they say we allegedly have. I want to show what the map will look like fully covered (dams at 100%) and then partially covered (dams at 63%). My inspiration is the "badness level" from Lilo & Stitch.
+
+![](./bad_meter.png){width="80%" fig-align="center" fig-alt="Bad Meter"}
+
+## How do we cover the map
+
+It's simple... We use the power of dividing by 1. FSC is reported as a volume. We can break the volume up as:
+
+$$
+\text{volume} = \text{area} \times \text{depth}
+$$
+
+Then, we can do the obvious:
+
+$$
+\text{area} = \frac{\text{volume}}{\text{depth}}
+$$
+
+Now, this is where the magic comes in. We make the depth 1 metre. Our visual will show us what it would look like if we cover Cape Town with 1 metre of water. This is roughly the depth of the shallow end of an average swimming pool.
+
+$$
+\text{area} = \frac{V}{1\ \text{m}}
+\quad\Rightarrow\quad
+\text{area (m}^2\text{)} = V\ (\text{m}^3)
+$$
+
+The number stays the same and only the unit changes. Square metres get huge, so we convert to square kilometres, using
+
+$$
+1\ \text{km}^2 = (1000\ \text{m})^2 = 1\,000\,000\ \text{m}^2
+$$
+
+which means that at 1 metre depth,
+
+$$
+1\ \text{km}^2 \text{ of surface} \;\leftrightarrow\; 1\ \text{million m}^3 \text{ of water}
+$$
+
+So the key is surface area in terms of $\text{km}^2$. We have the suburbs from the previous post. How do we get the surface area as $\text{km}^2$ a.k.a. $\text{million m}^3$?
+
+Well... we'll start with the simple things... drawing a square...
+
+```{r}
+#| label: lib-load
+#| message: false
+#| warning: false
+#| code-fold: true
+#| code-summary: "Library imports and constants"
+
+library(sf)
+library(mapview)
+library(tidyverse)
+library(units)
+```
+
+```{r}
+square_coordinates_matrix <-matrix(c(0, 0, # bottom, left
+                                     2, 0, # bottom, right
+                                     2, 2, # top, right
+                                     0, 2, # top, left
+                                     0, 0 # NB! Close the poly
+                                     ), ncol = 2, byrow = TRUE)
+poly <- st_sfc(st_polygon(list(square_coordinates_matrix)), crs=2048)
+poly %>% mapview()
+```
+
+Oehhhhh fancyyy! But wait. This is the power. Given a polygon, we can calculate the area:
+
+```{r}
+st_area(poly)
+```
+
+The `units` package even adds some nice units for us!
+
+## How do we fill the map from a starting point
+
+We don't just want to fill in random suburbs on the map. We want to create the illusion of emptying a bucket at a certain point on the map and it "spreading out" from that point. To be able to do that, we need the suburbs to be sorted in ascending order from that point. We then also need to keep track of the amount of area we already covered from our starting point.
+
+When we get to the City of Cape Town, things will get really complicated. As such, we'll start on a smaller scale and use it to verify our technique.
+
+So consider three squares:
+
+![](./simple_example.png){width="80%" fig-align="center" fig-alt="Simple Example"}
+
+We'll be "filling water" from our fill point at `(1, 1)`. We need to order these squares so that square 1 will be our very first square to fill. We will then "fan out" to the next square, which would be the closest one, i.e. square 2. Then we'll move to square 3.
+
+We'll start by painfully implementing the features above:
+
+```{r}
+square_1 <- list(matrix(c(
+  2, 2, # bottom, left
+  4, 2, # bottom, right
+  4, 4, # top, right
+  2, 4, # top, left
+  2, 2 # NB! Close the poly
+), ncol = 2, byrow = TRUE)) %>%
+  st_polygon() %>%
+  st_sfc(crs = 2048) %>%
+  st_sf(name = "Square 1")
+
+square_2 <- list(matrix(c(
+  4, 2, # bottom, left
+  6, 2, # bottom, right
+  6, 4, # top, right
+  4, 4, # top, left
+  4, 2 # NB! Close the poly
+), ncol = 2, byrow = TRUE)) %>%
+  st_polygon() %>%
+  st_sfc(crs = 2048) %>%
+  st_sf(name = "Square 2")
+
+square_3 <- list(matrix(c(
+  6, 2, # bottom, left
+  8, 2, # bottom, right
+  8, 4, # top, right
+  6, 4, # top, left
+  6, 2 # NB! Close the poly
+), ncol = 2, byrow = TRUE)) %>%
+  st_polygon() %>%
+  st_sfc(crs = 2048) %>%
+  st_sf(name = "Square 3")
+
+fill_point <- c(3, 3) %>%
+  st_point() %>%
+  st_sfc(crs = 2048) %>%
+  st_sf(name = "Fill Point")
+```
+
+We can then plot them on `mapview` to confirm we didn't screw up the coordinates.
+
+```{r}
+mapview(square_1, col.regions="#b2f2bb") +
+  mapview(square_2, col.regions="#a5d8ff") +
+  mapview(square_3, col.regions="#ffec99") +
+  mapview(fill_point, col.regions="#ffc9c9")
+```
+
+We then combine the square features. This is our "map". Note how I combined them in a weird way on purpose. We won't get the squares in the correct order when we get the Cape Town suburb data later on.
+
+```{r}
+all_squares <- rbind(square_2, square_1, square_3) %>% # order is weird on purpose
+  rename(geom = ".")
+all_squares
+```
+
+Next, we can confirm we can calculate the area of one of these squares:
+
+```{r}
+st_area(square_1)
+```
+
+Perfect! Next, we need to find the distance between the fill point and the center of another square.
+
+We can get the center of a square using:
+
+```{r}
+st_point_on_surface(square_1)
+```
+
+Which is correct! Using this, we can use `st_distance` to get the distance between the fill point and the middle of square 2:
+
+```{r}
+st_distance(fill_point, st_point_on_surface(square_2))
+```
+
+and to square 3:
+
+```{r}
+st_distance(fill_point, st_point_on_surface(square_3))
+```
+
+Cool beans. Now we can combine everything:
+
+```{r}
+empty_square_bucket <- all_squares %>%
+  mutate(
+    area = st_area(geom),
+    dist_center = st_distance(st_point_on_surface(geom), fill_point)) %>%
+  arrange(dist_center, area) %>%
+  mutate(cum_area = cumsum(area)) %>%
+  select(-geom)
+empty_square_bucket
+```
+
+Our squares are now arranged in the correct order from our fill point. With this, `cumsum` will calculate the sum correctly. Note how we also "break ties" in the `arrange`. If we have a tie between centers, we'll take the smallest area to fill first.
+
+Now, let's fill a fictional \$8 \text{m}\^2 \$ (a.k.a two squares).
+
+```{r}
+fill_square_target <- set_units(8, m^2)
+```
+
+To fill it, we simply filter for all the squares whose cumulative area is less than or equal to the target:
+
+```{r}
+filled_square_bucket <- empty_square_bucket %>% filter(cum_area <= fill_square_target)
+filled_square_bucket
+```
+
+And we end up with the two squares closest to the fill point. We can also do the reverse:
+
+```{r}
+not_filled_square_bucket <- empty_square_bucket %>% filter(cum_area > fill_square_target)
+not_filled_square_bucket
+```
+
+And finally, we can practise making the plot:
+
+```{r}
+ggplot() +
+  geom_sf(
+    data = st_union(empty_square_bucket),
+    fill = "white",
+    colour = "grey70",
+    linewidth = 0.2) +
+  geom_sf(
+    data = filled_square_bucket,
+    aes(fill = "Filled"), colour = NA) +
+  geom_sf(
+    data = not_filled_square_bucket,
+    aes(fill = "Not Filled"), colour = NA) +
+  geom_sf(
+    data = fill_point,
+    shape = 21,
+    fill = "red",
+    colour = "white", size = 2.5) +
+  scale_fill_manual(
+    values = c("Filled" = "#08519c", "Not Filled" = "#c6dbef")
+  ) +
+  theme_void()
+```
+
+This will look nice on LinkedIn, but for the plot, we can do something similar using `mapview`. It's also just a bunch of layers:
+
+```{r}
+mapview(st_union(empty_square_bucket),
+        col.regions = "white",
+        color = "grey70",
+        lwd = 0.5,
+        alpha.regions = 1,
+        layer.name = "Empty",
+        legend = FALSE) +
+  mapview(filled_square_bucket,
+          col.regions = "#08519c",
+          color = NA,
+          alpha.regions = 1,
+          layer.name = "Filled") +
+  mapview(not_filled_square_bucket,
+          col.regions = "#c6dbef",
+          color = NA,
+          alpha.regions = 1,
+          layer.name = "Not Filled") +
+  mapview(fill_point,
+          col.regions = "red",
+          color = "white",
+          cex = 5,
+          layer.name = "Fill Point",
+          legend = FALSE)
+```
+
+Very nice and clean!
+
+## The making of the plot
+
+Now that we have a game plan, we can move to applying it in "production".
+
+Let's load in the map:
+
+```{r}
+cpt_suburbs_link <- "/vsicurl/https://d-th.link/ct_suburbs.gpkg"
+suburbs <- read_sf(cpt_suburbs_link, layer = "suburbs_metric") %>%
+    st_make_valid()
+
+suburbs %>% head(1)
+```
+
+Now, we define the important numbers. First, DHL Stadium is where we'll be throwing our bucket of water:
+
+```{r}
+dhl_center_coords <- c(18.41115036520552, -33.90344596317444)
+
+dhl_center <- st_sfc(st_point(dhl_center_coords), crs = 4326) %>%
+  st_transform(st_crs(suburbs))
+```
+
+Next, the full storage capacity for the big six dams:
+
+```{r}
+full_fsc <- set_units(sum(c(
+  127.1, # Berg River Dam
+  33.9, # Steenbras-Lower Dam
+  31.9, # Steenbras-Upper Dam
+  479.3, # Theewaterskloof Dam
+  158.6, # Voelvlei Dam
+  58.8)), km^2) # Wemmershoek Dam
+full_fsc
+```
+
+Currently, the dams are 63.3% full:
+
+```{r}
+dam_level <- 63.3
+current_sc <- full_fsc * (dam_level / 100)
+current_sc
+```
+
+Now we determine the base:
+
+```{r}
+base <- suburbs %>%
+  mutate(
+    area    = set_units(st_area(geom), km^2),
+    dist = set_units(st_distance(st_point_on_surface(geom), dhl_center), km)
+  ) %>%
+  arrange(dist, area) %>%
+  mutate(cum_area = cumsum(area))
+base %>% select(OFC_SBRB_NAME, area, dist, cum_area) %>% head(5)
+```
+
+Now we can calculate the layers:
+
+```{r}
+metro_outline_layer <- st_union(base) %>% st_transform(crs=4326)
+full_fsc_layer <- base %>% filter(cum_area <= full_fsc)  %>% st_transform(crs=4326)
+current_sc_layer <- base %>% filter(cum_area <= current_sc) %>% st_transform(crs=4326)
+dhl_center_layer <- dhl_center  %>% st_transform(crs=4326)
+```
+
+```{r}
+dam_current_level_label <- paste0("Dams at ", dam_level, "%")
+
+p1 <- ggplot() +
+  geom_sf(
+    data = metro_outline_layer,
+    fill = "white",
+    colour = "grey70",
+    linewidth = 0.2) +
+  geom_sf(
+    data = full_fsc_layer,
+    aes(fill = "Dams full (100%)"),
+    colour = NA) +
+  geom_sf(
+    data = current_sc_layer,
+    aes(fill = dam_current_level_label),
+    colour = NA) +
+  geom_sf(
+    data = dhl_center_layer,
+    shape = 21,
+    fill = "red",
+    colour = "white",
+    size = 2.5) +
+  scale_fill_manual(
+    values = setNames(
+      c("#6baed6", "#08519c"),
+      c("Dams full (100%)", dam_current_level_label)
+    )
+  ) +
+  theme_void() +
+  labs(
+    title = "Cape Town's dams poured onto the city",
+    subtitle = sprintf(
+      "At 1 m deep, full dams cover %.0f km². Today's %.0f%% covers %.0f km²",
+      full_fsc, dam_level, current_sc),
+    fill = NULL,
+    caption = paste("Source: odp-cctegis.opendata.arcgis.com. Data: d-th.link/ct_suburbs.gpkg\n")
+  ) +
+  theme(
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.caption = element_text(hjust = 0, vjust=2, size = 8, colour = "#4c4f69"),
+    plot.background = element_rect(fill = "white", colour = NA),
+    plot.title    = element_text(family = "sans", face = "bold",  size = 18, colour = "#4c4f69"),
+  plot.subtitle = element_text(family = "sans", face = "plain", size = 13, colour = "#4c4f69"),
+    legend.position = c(0.51, 0.25))
+
+ggsave(
+  plot=p1,
+  filename="plots/covering_cape_town_in_water.png",
+  height=8,
+  width=8,
+  dpi=400,
+)
+```
+
+![](/plots/covering_cape_town_in_water.png){width="80%" fig-align="center" fig-alt="Covering CPT in Dam water"}
+
+And now the interactive one:
+
+```{r}
+mapview(metro_outline_layer,
+        map.types = "OpenStreetMap",
+        alpha.regions = 0,
+        color = "grey70",
+        legend = FALSE) +
+  mapview(full_fsc_layer,
+          col.regions = "#6baed6",
+          color = NA,
+          layer.name = "Dams full (100%)") +
+  mapview(current_sc_layer,
+          col.regions = "#08519c",
+          color = NA,
+          layer.name = dam_current_level_label) +
+  mapview(dhl_center_layer,
+          col.regions = "red",
+          color = "white",
+          legend = FALSE)
+```
