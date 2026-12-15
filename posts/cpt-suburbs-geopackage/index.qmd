@@ -1,0 +1,450 @@
+---
+title: "Creating a Cape Town Suburbs GeoPackage"
+description: "In this post I will explore some fundamental principles behind spatial data science in order to understand why GeoPackages are so cool!"
+author: "Johan"
+categories: [spatial]
+image: "/plots/cpt_suburbs.png"
+draft: false
+date: "2026-12-14"
+# date-modified: "2026-12-08"
+freeze: true
+lightbox: true
+page-navigation: true
+format:
+    html:
+      other-links:
+        - text: CPT Suburbs GeoPackage
+          href: https://d-th.link/ct_suburbs.gpkg
+          icon: globe-europe-africa
+---
+
+Today, we'll be exploring **Spatial Data Science!** In particular, we'll be using the [sf (simple features)](https://r-spatial.github.io/sf/) package to help us out. They have a very nice [book](https://r-spatial.org/book/) on using the package.
+
+Our candidate? We'll be taking a look at the [Official Planning Suburbs](https://cctegis.maps.arcgis.com/home/item.html?id=8ebcd15badfe40a4ab759682aacf8439#overview) provided by Cape Town's [Open Data Portal](https://odp-cctegis.opendata.arcgis.com/). Truly an amazing project.
+
+Why this is useful: the [Open Data Portal](https://odp-cctegis.opendata.arcgis.com/) project actually has a few interesting spatial datasets, like [the location of speed bumps](https://odp-cctegis.opendata.arcgis.com/datasets/0fe588eeeb2a4fe58c7a45d622d4a6ce/explore?location=-33.922500%2C18.532500%2C9)... very strange data, but very excited to use it!
+
+Okay, time to get started!
+
+## Library basics
+
+The library suggests reading [this article](https://journal.r-project.org/articles/RJ-2018-009/index.html) as a good starting point.
+
+`sf` is a way of encoding spatial vector data (points, lines, polygons) on computers.
+
+```{r}
+library(sf)
+library(tidyverse)
+```
+
+Feature geometry refers to the spatial properties (location or extent) of a feature, and can be described by a point, a point set, a linestring, a set of linestrings, a polygon, a set of polygons, or a combination of these.
+
+The sections below will illustrate them
+
+### Point
+
+We can use the `sfc` class (a list-column with a set of feature geometries) to create a point:
+
+```{r}
+pt <- st_sfc(st_point(c(5, 5)))
+pt
+```
+
+We then use `geom_sf` to plot the point:
+
+```{r}
+ggplot(pt) +
+  geom_sf(colour = "red", size = 4) +
+  labs(title = "Point") +
+  theme_minimal()
+```
+
+Nice. A point at `5,5`.
+
+### Line
+
+We can now create a matrix
+
+```{r}
+line_coordinates_matrix <-matrix(c(0, 0,
+                            1, 1), ncol = 2, byrow = TRUE)
+line_coordinates_matrix
+```
+
+and pass it to `st_linestring` to convert it to a line:
+
+```{r}
+ln <- st_sfc(st_linestring(line_coordinates_matrix))
+ln
+```
+
+And then plot it
+
+```{r}
+ggplot(ln) +
+  geom_sf(colour = "blue", linewidth = 1.5) +
+  labs(title = "Line") +
+  theme_minimal()
+```
+
+Very nice.
+
+### Polygon
+
+Lastly, we can create the coordinates of a square:
+
+```{r}
+square_coordinates_matrix <-matrix(c(0, 0, # bottom, left
+                                     1, 0, # bottom, right
+                                     1, 1, # top, right
+                                     0, 1, # top, left
+                                     0, 0 # NB! Close the poly
+                                     ), ncol = 2, byrow = TRUE)
+square_coordinates_matrix
+```
+
+and pass it through `st_polygon` to make the square:
+
+```{r}
+poly <- st_sfc(st_polygon(list(square_coordinates_matrix)))
+poly
+```
+
+Note how `st_polygon` expects a list of coordinates. Now we can plot it:
+
+```{r}
+ggplot(poly) +
+  geom_sf(fill = "lightgreen", colour = "darkgreen", linewidth = 1) +
+  labs(title = "Polygon") +
+  theme_minimal()
+```
+
+### Mapview
+
+Mapview is something that will be very useful later on, when we want to explore the data on an interactive map. [This section](https://r-spatial.org/book/01-hello.html) of the `sf` package introduces `mapview`. What makes it nice is that it can overlay the spatial data with layers like OpenStreetmap.
+
+Here is an example of `mapview` applied to the square we made
+
+```{r}
+library(mapview)
+
+poly %>%
+  mapview()
+```
+
+### Coordinates
+
+A longitude and latitude are two angles. To turn two angles into a place on Earth, you need to know:
+
+1.  What shape you're measuring angles on. The Earth is a lumpy, slightly squashed ball. We approximate it with a smooth ellipsoid, but there are many possible ellipsoids, each with slightly different size and flattening.
+2.  Where that ellipsoid sits relative to the real Earth. Even with the same shape, you can shift or tilt it.
+
+The ellipsoid plus its position is the **datum**. It's the reference frame against which the angles are measured. Imagine telling someone "the treasure is 3 meters from the origin." That's useless unless you also say where the origin is and which way is north. A datum is the "where's the origin and how is the grid laid out" part, but for the whole planet.
+
+The same numbers on two different datums point to different physical places. The difference is often tens to hundreds of metres. For example, take the coordinates (`18.42`, `-33.92`). On WGS84 that's one spot in Cape Town.
+
+Let's prove this.
+
+Go to [epsg.io](https://epsg.io/) and search for "South Africa". We're looking for "Geodetic" Coordinate Reference Systems.
+
+![](./epsg.png){width="80%" fig-align="center" fig-alt="South Africa EPSG"}
+
+You'll see that each of them has some sort of code, like:
+
+1.  Cape has "EPSG:4222"
+2.  Hartebeesthoek94 has "EPSG:4148"
+3.  And WGS 84 has "EPSG:4326"
+
+These are the datums. It is important to note that, although Cape was the first result, it is no longer used. If you open "Hartebeesthoek94", you'll see it "Replaces Cape (code 4222) from 1999."
+
+Cape (code 4222) was really inaccurate. Let me illustrate this by considering the coordinates of the middle of the DHL Stadium:
+
+```{r}
+dhl_center_coords <- c(18.41115036520552, -33.90344596317444) # lon, lat
+dhl_center_point <- st_point(dhl_center_coords)
+dhl_center_point
+```
+
+We can retrieve the Cape coordinate reference system using:
+
+```{r}
+st_crs("EPSG:4222")
+```
+
+Now, we can add that reference (origin) to our point:
+
+```{r}
+as_cape <- st_sfc(st_point(dhl_center_coords), crs = st_crs("EPSG:4222"))
+as_cape
+```
+
+Now, when we inspect "Geodetic CRS", we can see "Cape".
+
+Now, when we transform to the more accurate reference, Hartebeesthoek94 (code 4148):
+
+```{r}
+transformed_h94  <- st_transform(as_cape, st_crs("EPSG:4148"))
+pure_h94 <- st_sfc(st_point(dhl_center_coords), crs = st_crs("EPSG:4148"))
+st_distance(pure_h94, transformed_h94)
+```
+
+We can see that they differ by 63 meters!
+
+Now let me show you how Hartebeesthoek94 (code 4148) is more accurate. Let's transform it to WGS 84 (code 4326). It is used by GPS!
+
+```{r}
+as_wgs84 <- st_sfc(st_point(dhl_center_coords), crs = st_crs("EPSG:4326"))
+
+transformed_h94  <- st_transform(as_wgs84, st_crs("EPSG:4148"))
+st_distance(pure_h94, transformed_h94)
+```
+
+A distance of 0 m!
+
+### Units
+
+Different reference systems also have different units. For example "Hartebeesthoek94" code 4148 is in degrees:
+
+```{r}
+st_crs("EPSG:4148")$units_gdal
+```
+
+While "Hartebeesthoek94 / Lo19" code 2048 is in meters:
+
+```{r}
+st_crs("EPSG:2048")$units_gdal
+```
+
+The effect appears when doing geometric calculations such as the distance between two points.
+
+Let's consider the distance between DHL Stadium
+
+```{r}
+dhl_center_point
+```
+
+and De Warenmarkt
+
+```{r}
+de_warenmarkt_coords <-  c(18.86309732088083, -33.937156279288054)
+de_warenmarkt_point <- st_point(de_warenmarkt_coords)
+de_warenmarkt_point
+```
+
+When we're calculating the distance in degrees, we calculate the distance on an approximate sphere. When we're calculating the distance in meters, we're using a simple euclidean distance on a 2D plane.
+
+We can calculate the distance between the two points and show that they will not produce the same result:
+
+```{r}
+dhl_sf_degrees <- st_sfc(dhl_center_point, crs=st_crs("EPSG:4148"))
+de_warenmarkt_sf_degrees <- st_sfc(de_warenmarkt_point, crs=st_crs("EPSG:4148"))
+
+distance_degrees <- st_distance(
+  dhl_sf_degrees,
+  de_warenmarkt_sf_degrees
+)
+
+dhl_sf_meters <- st_transform(dhl_sf_degrees, st_crs("EPSG:2048"))
+de_warenmarkt_sf_meters <- st_transform(de_warenmarkt_sf_degrees, st_crs("EPSG:2048"))
+
+distance_meters <- st_distance(
+  dhl_sf_meters,
+  de_warenmarkt_sf_meters
+)
+
+distance_degrees - distance_meters
+```
+
+They differ by \~90 meters.
+
+When do we use what? Well, when we perform distance calculations with a dataset that is focused on a city, using meters is normally better. When the distances start to scale continent-wide, it is better to use degrees.
+
+### Best format to use
+
+Of all the formats out there, the best one to use looks to be the [`GeoPackage`](https://www.geopackage.org/) format. It looks to be the one preferred in the [book](https://r-spatial.org/book/01-hello.html) as well. I've also seen `ShapeFiles`, `GeoJSON` and `GeoParquet`
+
+| Feature         | GPKG     | Shapefile  | GeoJSON     | GeoParquet             |
+|-----------------|----------|------------|-------------|------------------------|
+| Multiple layers | Yes      | No         | Usually no  | Usually no             |
+| Geometry types  | Multiple | Restricted | Multiple    | Multiple               |
+| Attribute types | Rich     | Restricted | Rich        | Rich                   |
+| Spatial indexes | Yes      | Optional   | No standard | Supported by ecosystem |
+| Single file     | Yes      | No         | Yes         | Yes                    |
+| SQL querying    | Yes      | No         | No          | Via query engines      |
+| Open standard   | Yes      | Yes        | Yes         | Yes                    |
+
+The [spec](https://www.geopackage.org/spec140/) is crazy long! I think it's one of those "I'm pressing the 'I believe'" button things.
+
+## Downloading Cape Town Suburbs GeoPackage
+
+Like I mentioned, I'll be looking at the [Official Planning Suburbs](https://cctegis.maps.arcgis.com/home/item.html?id=8ebcd15badfe40a4ab759682aacf8439#overview). If you [open the URL](https://esapqa.capetown.gov.za/agsext/rest/services/Theme_Based/ODP_SPLIT_5/FeatureServer/3) in a new tab, you should see the metadata. It looks like it's available in `JSON`, `geoJSON` and `PBF` (new file format to me?).
+
+We can also see that the spatial reference is "102100 (3857) LatestVCSWkid(0)", which looks to be [WGS 84 / Pseudo-Mercator -- Spherical Mercator, Google Maps, OpenStreetMap, Bing, ArcGIS, ESRI](https://epsg.io/3857).
+
+Looking at the remarks:
+
+> Not a recognised geodetic system. Uses spherical development of ellipsoidal coordinates. Relative to WGS 84 / World Mercator (CRS code 3395) gives errors of 0.7 percent in scale and differences in northing of up to 43km in the map (21km on the ground).
+
+We'll have to keep that in mind. Scrolling down, we can see that [query](https://esapqa.capetown.gov.za/agsext/rest/services/Theme_Based/ODP_SPLIT_5/FeatureServer/3/query) is a supported operation.
+
+We can query this endpoint to get our geojson. We'll use `httr` (since `httr2` is broken for me for some reason). We'll specify "1=1" (which is always true) to download everything.
+
+```{r}
+library(httr)
+
+base <- "https://esapqa.capetown.gov.za/agsext/rest/services/Theme_Based/ODP_SPLIT_5/FeatureServer/3/query"
+
+query_url <- modify_url(
+  base,
+  query = list(
+    where = "1=1",
+    outFields = "*",
+    returnGeometry = "true",
+    f = "geojson"
+  )
+)
+
+geo_json_temp_file <- tempfile(fileext = ".geojson")
+download.file(query_url, geo_json_temp_file, mode = "wb", quiet = TRUE)
+cpt_sf <- st_read(geo_json_temp_file, quiet = TRUE)
+```
+
+We can display it like this:
+
+```{r}
+cpt_sf %>% head(1)
+```
+
+We can then confirm that the reference system is in fact WGS 84:
+
+```{r}
+st_crs(cpt_sf)$input
+```
+
+And it is long-lat:
+
+```{r}
+st_is_longlat(cpt_sf)
+```
+
+And confirming it has over 700 suburbs:
+
+```{r}
+nrow(cpt_sf)
+```
+
+```{r}
+dhl_center <- st_sfc(
+  dhl_center_point,
+  crs = st_crs("EPSG:4326")
+) %>%
+  st_sf(name = "DHL Stadium")
+
+cpt_sf %>%
+  mapview(map.types = "OpenStreetMap") +
+  mapview(dhl_center, col.regions = "red", cex = 8)
+```
+
+The unit of measure for this reference is in degrees:
+
+```{r}
+st_crs(cpt_sf)$units_gdal
+```
+
+However, if we transform it to "Hartebeesthoek94 / Lo19",
+
+```{r}
+cpt_sf_metric <- st_transform(cpt_sf, st_crs("EPSG:2048"))
+```
+
+It will be in meters:
+
+```{r}
+st_crs(cpt_sf_metric)$units_gdal
+```
+
+But watch out! Remember the analogy of the treasure. You need to use the right combination of units, otherwise the point will become the distance from the equator:
+
+```{r}
+dhl_center_wrong_metric <- st_sfc(
+  dhl_center_point,
+  crs = st_crs("EPSG:2048")
+) %>%
+  st_sf(name = "DHL Stadium")
+
+cpt_sf_metric %>%
+  mapview(map.types = "OpenStreetMap") +
+  mapview(dhl_center_wrong_metric, col.regions = "red", cex = 8)
+```
+
+That is why you need to transform:
+
+```{r}
+dhl_center_metric <- st_sfc(
+  dhl_center_point,
+  crs = st_crs("EPSG:4326")
+) %>%
+  st_sf(name = "DHL Stadium") %>%
+  st_transform(st_crs("EPSG:2048"))
+
+cpt_sf_metric %>%
+  mapview(map.types = "OpenStreetMap") +
+  mapview(dhl_center_metric, col.regions = "red", cex = 8)
+```
+
+Depending on the use case, we probably want to save both. This is another good use case for `GeoPackage`. We can save them in two layers:
+
+1.  Unit of measure in degrees
+2.  Unit of measure in meters
+
+```{r}
+out_gpkg <- "data/ct_suburbs.gpkg"
+st_write(cpt_sf_metric, out_gpkg, layer = "suburbs_metric", delete_dsn = TRUE, quiet = TRUE)
+st_write(cpt_sf, out_gpkg, layer = "suburbs_lonlat", append = TRUE, quiet = TRUE)
+st_layers(out_gpkg)
+```
+
+Awesome. Now we can upload this `GeoPackage` to our object storage.
+
+## Reading from the object store
+
+According [to this helpful blog](https://r-spatial.org/r/2024/06/26/sf-load-save.html), we can use the Virtual File System to open the `GeoPackage`. With the virtual file system, we can open it directly without first unpacking or downloading it with R. Prefixing `/vsicurl/` will download the file, `/vsizip/` will unpack an archive. You can also stack them on top of each other.
+
+We only need to download using `/vsicurl/`. We can verify the two layers:
+
+```{r}
+cpt_suburbs_gpkg_link <- "/vsicurl/https://d-th.link/ct_suburbs.gpkg"
+st_layers(cpt_suburbs_gpkg_link)
+```
+
+HaZa! Two layers, one with "Hartebeesthoek94 / Lo19" coordinate reference system (EPSG:2048, meters) and "WGS 84" (EPSG:4326, degrees)
+
+```{r}
+cpt_suburbs <- read_sf(cpt_suburbs_gpkg_link, layer ="suburbs_lonlat")
+cpt_suburbs  %>% head(1)
+```
+
+Now let's make some pretty plots! To make it interesting, we'll highlight the Foreshore and Green Point suburbs in red. The cleanest map we can make is one that uses `theme_void`. It looks like one of those minimalist plots.
+
+```{r}
+suburb_filter <- c("FORESHORE", "GREEN POINT")
+
+p1 <- ggplot() +
+  geom_sf(
+    data = cpt_suburbs %>% filter(OFC_SBRB_NAME %in% suburb_filter),
+    fill = "red") +
+  geom_sf(
+    data = cpt_suburbs %>% filter(!(OFC_SBRB_NAME %in% suburb_filter)),
+    fill = "white") +
+  theme_void()
+
+ggsave(
+  plot=p1,
+  filename="plots/cpt_suburbs.png",
+  height=7,
+  width=7,
+  dpi=400,
+)
+```
+
+![](/plots/cpt_suburbs.png){width="80%" fig-align="center" fig-alt="CPT Suburbs"}
