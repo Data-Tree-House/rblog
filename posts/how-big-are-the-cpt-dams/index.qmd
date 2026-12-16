@@ -214,7 +214,7 @@ empty_square_bucket
 
 Our squares are now arranged in the correct order from our fill point. With this, `cumsum` will calculate the sum correctly. Note how we also "break ties" in the `arrange`. If we have a tie between centers, we'll take the smallest area to fill first.
 
-Now, let's fill a fictional \$8 \text{m}\^2 \$ (a.k.a two squares).
+Now, let's fill a fictional $8\ \text{m}^2 $ (a.k.a two squares).
 
 ```{r}
 fill_square_target <- set_units(8, m^2)
@@ -337,19 +337,76 @@ current_sc
 Now we determine the base:
 
 ```{r}
-base <- suburbs %>%
+base_with_big_farms <- suburbs %>%
   mutate(
     area    = set_units(st_area(geom), km^2),
     dist = set_units(st_distance(st_point_on_surface(geom), dhl_center), km)
   ) %>%
   arrange(dist, area) %>%
   mutate(cum_area = cumsum(area))
+base_with_big_farms %>% select(OFC_SBRB_NAME, area, dist, cum_area) %>% head(5)
+```
+
+The biggest problem with this method is a sudden spike in a big suburb
+
+```{r}
+base_with_big_farms %>%
+  filter(cum_area >= set_units(800, km^2), cum_area<set_units(1215, km^2)) %>%
+  select(OFC_SBRB_NAME, area, cum_area)
+```
+
+The plot will stop at "Pinehurst" at a cumulative area of 806 $\text{km}^2$. About 84 \text{km}\^2 short. The biggest reason is the "CAPE FARMS - DISTRICT B" suburb
+
+```{r}
+base_with_big_farms %>%
+  arrange(desc(area)) %>%
+  head(6) %>%
+  select(OFC_SBRB_NAME, area)
+```
+
+These farms are too big. We can move them to the bottom of the pile
+
+```{r}
+base <- suburbs %>%
+  mutate(
+    area    = set_units(st_area(geom), km^2),
+    dist = set_units(st_distance(st_point_on_surface(geom), dhl_center), km)
+  ) %>%
+  arrange(dist, area) %>%
+  arrange(OFC_SBRB_NAME %in% c(
+    "CAPE FARMS - DISTRICT B",
+    "CAPE FARMS - DISTRICT C",
+    "CAPE FARMS - DISTRICT H",
+    "STELLENBOSCH FARMS",
+    "MALMESBURY FARMS")) %>%
+  mutate(cum_area = cumsum(area))
 base %>% select(OFC_SBRB_NAME, area, dist, cum_area) %>% head(5)
 ```
+
+So we can see that we'll fill up enough suburbs to cover then the dam is full:
+
+```{r}
+base %>%
+  filter(cum_area >= set_units(885, km^2), cum_area<set_units(900, km^2)) %>%
+  select(OFC_SBRB_NAME, area, cum_area)
+```
+
+Covering $888\ \text{km}^2 $ of the required $890\ \text{km}^2 $ is close enough.
+
+As for the 63%, 
+
+```{r}
+base %>%
+  filter(cum_area >= set_units(554, km^2), cum_area<set_units(565, km^2)) %>%
+  select(OFC_SBRB_NAME, area, cum_area)
+```
+
+Covering $554\ \text{km}^2 $ of the required $563\ \text{km}^2 $ is a bit more off than we want, but it is close enough for this visual.
 
 Now we can calculate the layers:
 
 ```{r}
+base_layer <- base %>% st_transform(crs=4326)
 metro_outline_layer <- st_union(base) %>% st_transform(crs=4326)
 full_fsc_layer <- base %>% filter(cum_area <= full_fsc)  %>% st_transform(crs=4326)
 current_sc_layer <- base %>% filter(cum_area <= current_sc) %>% st_transform(crs=4326)
@@ -364,7 +421,7 @@ p1 <- ggplot() +
     data = metro_outline_layer,
     fill = "white",
     colour = "grey70",
-    linewidth = 0.2) +
+    linewidth = .6) +
   geom_sf(
     data = full_fsc_layer,
     aes(fill = "Dams full (100%)"),
@@ -373,12 +430,6 @@ p1 <- ggplot() +
     data = current_sc_layer,
     aes(fill = dam_current_level_label),
     colour = NA) +
-  geom_sf(
-    data = dhl_center_layer,
-    shape = 21,
-    fill = "red",
-    colour = "white",
-    size = 2.5) +
   scale_fill_manual(
     values = setNames(
       c("#6baed6", "#08519c"),
@@ -392,15 +443,20 @@ p1 <- ggplot() +
       "At 1 m deep, full dams cover %.0f km². Today's %.0f%% covers %.0f km²",
       full_fsc, dam_level, current_sc),
     fill = NULL,
-    caption = paste("Source: odp-cctegis.opendata.arcgis.com. Data: d-th.link/ct_suburbs.gpkg\n")
+    caption = paste("Source: odp-cctegis.opendata.arcgis.com / Data: d-th.link/ct_suburbs.gpkg\n")
   ) +
   theme(
     plot.title.position = "plot",
     plot.caption.position = "plot",
-    plot.caption = element_text(hjust = 0, vjust=2, size = 8, colour = "#4c4f69"),
-    plot.background = element_rect(fill = "white", colour = NA),
-    plot.title    = element_text(family = "sans", face = "bold",  size = 18, colour = "#4c4f69"),
-  plot.subtitle = element_text(family = "sans", face = "plain", size = 13, colour = "#4c4f69"),
+    plot.background = element_rect(
+      fill = "white", colour = NA),
+    plot.title    = element_text(
+      family = "sans", face = "bold",  size = 20, colour = "#4c4f69"),
+    plot.subtitle = element_text(
+      family = "sans", face = "plain", size = 13, colour = "#4c4f69"),
+    plot.caption = element_text(
+      family = "sans", face = "plain", size = 10, colour = "#4c4f69",
+      hjust = 0, vjust=2),
     legend.position = c(0.51, 0.25))
 
 ggsave(
@@ -417,9 +473,9 @@ ggsave(
 And now the interactive one:
 
 ```{r}
-mapview(metro_outline_layer,
+mapview(base_layer,
         map.types = "OpenStreetMap",
-        alpha.regions = 0,
+        alpha.regions = 0.1,
         color = "grey70",
         legend = FALSE) +
   mapview(full_fsc_layer,
